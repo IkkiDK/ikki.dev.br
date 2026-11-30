@@ -1,0 +1,79 @@
+## The problem
+
+The platform shows operators live video from cameras of every kind: plain RTSP cameras, recorders, camera-management platforms with their own APIs, HLS feeds, cameras that push RTMP. The existing gateway, written in Go, turned all of them into something a browser plays, and it ran only inside our cluster.
+
+Three things were wrong with that. A deploy or a crash restarted segment numbering and media time from zero, so every open player froze. A camera that died took 30 to 60 seconds to notice, while viewers got errors. And many cameras sit on customer networks that the cluster cannot reach at all.
+
+Version 3.0 splits the job in two: a **worker** that runs next to the cameras, on a customer's machine or in our cluster, and a **cloud side** that controls the workers and distributes their video.
+
+> Client cities and equipment vendors are deliberately unnamed here.
+
+## Measure before rewriting
+
+A rewrite in another language is an easy thing to want and a hard thing to justify. So before writing the service I built a Rust prototype and measured it beside the Go gateway on the same real cameras, on the same machine:
+
+| | Rust prototype | Go gateway |
+| --- | --- | --- |
+| The same 46 H.264 cameras, remuxed together | 41 % of a core, 288 MiB | 79 %, 1,273 MiB |
+| Each extra viewer | 0.12–0.20 % of a core | 1.07–1.20 % |
+| First picture, median | 0.5 s remuxing | 3–10 s |
+| Players still playing after a restart | 8 of 9 | 2 of 9, reloaded by the page |
+| A dead camera noticed | within 10 s | 32–57 s |
+
+The write-up kept the columns where Go won, too. Its latency in the hour-long soak was lower (a p50 of 0.9–1.6 s with 0.2 s parts, against 1.6–1.9 s with 0.5 s parts), and measured one camera at a time it looks more expensive than it is: its 74 cameras together cost 0.55 of the sum of each alone. A comparison that lists only your own wins is not a measurement.
+
+## The shape
+
+| Piece | Language | What it does |
+| --- | --- | --- |
+| Worker | Rust + FFmpeg | Opens the cameras it is asked for, packages their H.264 into CMAF parts and publishes them; transcodes what browsers cannot play |
+| Controller | Go | Workers attach and enrol with it; the platform's services open cameras through it; it places each stream on a worker of the camera's site |
+| Distribution | Go | Receives the parts, writes each stream's LL-HLS playlist and serves it to the players |
+
+The contract between them is Protobuf, in the organisation's shared package, never in this repository; the worker builds from the same pinned revision as the Go code. The worker opens every connection itself, so a machine behind a NAT or an HTTP proxy only needs a way out.
+
+## Copy when you can, transcode only when you must
+
+Every browser plays H.264 without B-frames and with keyframes no further apart than a segment may last. The worker copies that untouched. Everything else — H.265, B-frames, keyframes too far apart — is transcoded in a child process, with the machine's hardware encoders first (Quick Sync, NVENC, AMF, Media Foundation, VA-API). A camera whose keyframes are only *sometimes* too far apart is copied until a segment would run too long, and only then transcoded, from its latest keyframe, in the same camera session.
+
+The licence shaped this as much as the codecs did. Installing the worker on a customer's machine is distribution, so FFmpeg is linked dynamically, built from pinned sources with no GPL or non-free encoder in it. On a machine without a hardware encoder, the worker runs the FFmpeg that machine's owner installed as a separate program, and never links it. `cargo deny` enforces the crate licences in CI, and the worker refuses at startup an FFmpeg that was configured with a forbidden flag.
+
+## The first picture
+
+A player starts on a complete segment, so the first picture waits for the camera's *second* keyframe — up to a full keyframe interval of nothing. Most cameras begin each RTSP session with a keyframe, which every session of that camera then receives. So once the first part is out, the worker opens a second session up to its `PLAY` and ends it at once. The first segment then ends about 0.6 s in, instead of up to 2.5 s later. Only a stream's first connection does it, so a camera that drops a session when another opens loses at most one.
+
+## A worker that fills up
+
+A worker takes streams by what it may use: its container's CPU quota and memory limit, or the machine's CPUs and memory less 1 GiB. It takes a stream while its CPU stays under 0.70 of that and its memory under 0.75, refuses the next one with `NO_CAPACITY`, and reports its headroom in every heartbeat so the controller places new streams where there is room.
+
+When something else takes the machine's CPU, it cuts streams — and only then: while CPU or memory is at 0.90 of the budget *and* a stream has published every part more than 1 s late for 10 s. It cuts the newest transcoded stream first, at most one every 10 s. Held to 2 CPUs and 2 GiB, a worker ran 41 streams, 14 of them transcoded on the CPU, and refused the 46th camera at 0.71 of its CPU.
+
+## Controllers that come and go
+
+Two controllers run in the cluster; one leads, by a lease in a NATS KeyValue bucket that it renews every 2 s. A leader that could not renew for 10 s stops deciding anything, and another takes the lead 2 s later. Every record is written only over the revision the controller last read, so a late write from a leader that lost the lead cannot put an old record back over the new leader's. The bucket holds no camera address or credential, only a keyed fingerprint of what each worker was given.
+
+Workers keep their streams for a grace period without a controller, so the video never depends on who leads. Measured with two controllers, three workers and twenty cameras:
+
+| | New leader after | Workers attached after | Longest without a part | Streams that went on |
+| --- | --- | --- | --- | --- |
+| Leader killed | 12.3–12.9 s | 17.8–20.3 s | 521 ms | 20 of 20 |
+| Leader asked to stop | 1.6 s | 4.4–5.0 s | 516 ms | 20 of 20 |
+| A NATS server away 20 s | no change | sessions kept | 520 ms | 20 of 20 |
+
+A 75-minute run with a fault every three minutes — leaders killed, NATS servers killed, the worker of every stream killed, the distribution restarted — lost no stream, and between faults no playlist request failed.
+
+## Through a proxy that buffers
+
+Workers reach the cloud through a CDN proxy that hides the cluster's address. That proxy holds a request's body until it ends or reaches about 1 MiB, and cuts a response that stays silent for 125 s. A long-lived bidirectional stream never arrives through it.
+
+So the worker's session became two calls: `Open`, whose answer streams the controller's messages for as long as the session lasts — the controller acknowledges every heartbeat on it, so it is never silent for long — and `Report`, plain numbered calls, where a run sent again after a lost answer is skipped. Video goes the same way: one `Publish` request per run of parts, at most 64 parts and 8 MiB, ending within seconds instead of sending a stream's lifetime in one body.
+
+## Installing and updating at a customer
+
+One command, pasted into an administrator PowerShell or a root shell, installs the worker as a Windows service (in its own virtual account) or a systemd unit (as its own user). It trades a one-time install token for the worker's credential and checks every downloaded file by SHA-256 against a manifest.
+
+Updates are signed with Ed25519 and run on trial: the service keeps a new version once it has attached and run for a minute, and goes back to the previous one if it has not attached within 5 minutes or has exited three times. A worker is updated only when it runs no stream, or inside a quiet window. Downloads are capped at 1 MiB/s, because at full speed an update took a notebook's Wi-Fi and its cameras sent nothing for 10 s.
+
+## Where it is
+
+Around 240 commits in November 2026. The three cloud roles are deployed in the cluster and the rollout to the platform is under way. Probing cameras, monitoring their health, pushed cameras, worker updates and PTZ control are not in the production controller yet; the test bench does all of them but PTZ today.

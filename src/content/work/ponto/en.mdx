@@ -1,0 +1,48 @@
+## The problem
+
+A grain warehouse kept its working hours on paper sheets. Brazilian law (Portaria 671 of the Ministry of Labour) says how hours may be recorded electronically, and every option it allows comes in two parts: a certified clock that records the punches, and a *Programa de Tratamento de Registro de Ponto* — a PTRP — that turns those punches into journeys, overtime, a bank of hours and the files a labour inspector may ask for.
+
+Some choices were made before any code. Fingerprint readers were out: warehouse work wears the prints down. A program-run clock (REP-A) was out too, since no collective agreement authorises one, and the company chose a certified wall clock (REP-C) it would buy. And the owner wanted the program built in-house rather than rented as a service. So this project is the PTRP.
+
+## The clock's data is evidence
+
+The clock keeps every punch in a sealed memory and exports it as an AFD file: fixed-width Latin-1 text in which each record carries the clock's sequence number. The program stores those records exactly as received and never changes one.
+
+People still forget to punch, punch twice, or work a harvest day on other hours. Every correction is therefore a **new row** — include a forgotten marking, disregard a wrong one, classify a day, move a day's schedule — with a reason and who approved it. HR enters corrections and the warehouse manager approves them, so no one corrects alone. That shape was not invented: it is how the AEJ, the inspector's file, is laid out, so the data model copies it, and the AEJ is written straight from what is stored.
+
+## Numbers that match the law, not the paper habits
+
+The calculation is where the law gets specific. A night hour, between 22:00 and 05:00, counts as 52 minutes and 30 seconds, so night minutes are converted with integer arithmetic that rounds the same way every time. Punch variations of up to 5 minutes each and 10 minutes a day are ignored. A journey runs from the first entry to the last exit, even across midnight.
+
+The program also shows things the paper never did: overtime that the sheets silently absorbed, and days with a missing punch that nobody noticed. Those are correct results, not bugs, and the developer guide says so before anyone files one.
+
+## Undecided rules do not block the code
+
+Discovery turned up 85 open questions for HR, the manager, management and the owner. Waiting for all of them would have meant never starting. So the rule was: no code before an approved plan, and **every undecided business rule is a setting, or a named function whose test names the open question it stands for**. When management decided that night and Sunday work would "not be paid for now", that became a payroll output, not a fork in the calculation.
+
+Twelve ADRs record the decisions, and the specifications — the AFD and AEJ layouts, the calculation rules with test vectors, the timesheet, the payroll export, LGPD retention — were written before the packages that implement them.
+
+## What comes out
+
+| Output | For whom |
+| --- | --- |
+| Espelho de ponto | Each employee, monthly: the printed timesheet they sign |
+| AEJ | A labour inspector: the legal file, with HR's separate `.p7s` signature, which the program checks before keeping |
+| Resumo and CSV | HR: the payroll figures, by rubric, for the payroll system (Domínio) |
+| Term and termination reports | HR: the bank of hours at the end of each six-month agreement and at a termination |
+
+Months close and reopen per employment, and a closed month is what every output reads from.
+
+## The screens, rebuilt
+
+The first screens were server-rendered with htmx, as in the fleet system. After the calculation and output milestones, an ADR moved the screens to a React app over a screen-shaped JSON API: one endpoint per screen, returning what that screen shows. The Go binary still serves everything, and a build without the screens compiles and says so.
+
+## A lock that did not hold
+
+The program was to run on the same small server as the fleet system and the farm logbook: one static binary under systemd behind Caddy, with an encrypted nightly backup to object storage with Object Lock.
+
+Before trusting that lock, I probed it on a throwaway bucket. A version locked in compliance mode was gone 18 hours before its retention ended, while the only delete ever sent to it had been refused. The plan changed with it: the proposal now waiting on the owner sends the backups to another provider and puts the database on an encrypted volume that the service refuses to start without, so the data can never fall back to the plain disk.
+
+## Where it is
+
+145 commits in three weeks, from the plan to the deploy kit, rehearsed in local containers. On 20 October 2026 the company suspended the rollout and kept manual time control for now; nothing had been bought, so nothing costs while it waits. The README says exactly what to check again to resume — the law and the ministry's layouts first.

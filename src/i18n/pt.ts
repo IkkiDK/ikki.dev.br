@@ -2,10 +2,10 @@ import type { Dictionary } from "./en";
 
 export const pt: Dictionary = {
   meta: {
-    title: "Henrique Kasprzak — Desenvolvedor full-stack, Go e React",
+    title: "Henrique Kasprzak — Desenvolvedor full-stack, Go, Rust e React",
     jobTitle: "Desenvolvedor full-stack",
     description:
-      "Construo sistemas que leem o mundo físico — câmeras, sensores, caminhões — e mantêm os dados íntegros. Microsserviços de cidade inteligente em Go, interfaces em React. Curitiba, Brasil.",
+      "Construo sistemas que leem o mundo físico — câmeras, sensores, caminhões — e mantêm os dados íntegros. Microsserviços de cidade inteligente em Go, vídeo ao vivo em Rust, interfaces em React. Curitiba, Brasil.",
   },
 
   nav: {
@@ -28,13 +28,13 @@ export const pt: Dictionary = {
     photoAlt: "Retrato de Henrique Kasprzak",
     headline: "Construo sistemas que leem o mundo físico e mantêm os dados íntegros.",
     intro:
-      "Desenvolvedor full-stack em Curitiba — Go no backend, React no front. Na Metropolys escrevo os serviços por trás de uma plataforma de cidade inteligente: reconhecimento de placas e faces, controle de câmeras, telemetria de sensores espalhados pela cidade e as telas de onde os operadores acompanham tudo isso. Fora do trabalho, construo sistemas completos sozinho, de ponta a ponta.",
+      "Desenvolvedor full-stack em Curitiba — Go no backend, React no front. Na Metropolys escrevo os serviços por trás de uma plataforma de cidade inteligente: reconhecimento de placas e faces, controle de câmeras, telemetria de sensores espalhados pela cidade e as telas de onde os operadores acompanham tudo isso — e agora, em Rust e Go, o serviço que leva o vídeo ao vivo das câmeras até o navegador. Fora do trabalho, construo sistemas completos sozinho, de ponta a ponta.",
     availability: "Aberto a vagas de backend e full-stack, remoto ou em Curitiba.",
     whatsappCta: "Chamar no WhatsApp",
     workCta: "Ler os estudos de caso",
     facts: [
       { label: "Hoje", value: "Desenvolvedor na Metropolys" },
-      { label: "Foco", value: "Serviços em Go, dados em tempo real" },
+      { label: "Foco", value: "Serviços em Go e Rust, vídeo e dados ao vivo" },
       { label: "Base", value: "Curitiba, Brasil" },
       { label: "Formação", value: "Engenharia de Computação, 2026" },
     ],
@@ -143,7 +143,7 @@ export const pt: Dictionary = {
   work: {
     title: "Projetos selecionados",
     intro:
-      "Cinco sistemas, descritos como eu explicaria para outra pessoa da engenharia: qual era o problema de verdade, o que escolhi e quanto custou.",
+      "Sistemas descritos como eu explicaria para outra pessoa da engenharia: qual era o problema de verdade, o que escolhi e quanto custou.",
     read: "Ler o estudo de caso",
     present: "hoje",
     roleLabel: "Papel",
@@ -156,19 +156,20 @@ export const pt: Dictionary = {
     title: "Sobre",
     lede: "Engenheiro de computação, backend por instinto, entregando coisas que rodam em produção.",
     body: [
-      "Formei-me em Engenharia de Computação pela Universidade Positivo em 2026 e trabalho como desenvolvedor na Metropolys, em uma plataforma que reúne os dados de uma cidade em tempo real. A maior parte do que escrevo é Go: serviços de ingestão de leituras de placa e reconhecimentos faciais vindos de plataformas de câmeras, com alertas de listas de interesse para os dois; um serviço de controle de câmeras PTZ; feeds de transporte público, trânsito e clima; e telemetria de sensores e iluminação pública sobre MQTT. Também construí o serviço de KPIs que transforma tudo isso em indicadores comparáveis entre cidades, e os simuladores que permitem testar o pipeline inteiro sem uma única câmera física.",
-      "Quando algo precisa de front-end, eu construo também — um overlay em React para controlar câmeras PTZ sobre o vídeo ao vivo, um mosaico de câmeras com blocos arrastáveis e mapa para o painel de operações, e as telas do produto em que um operador pesquisa uma placa, segue um veículo pela cidade e gerencia as listas que disparam alertas.",
+      "Formei-me em Engenharia de Computação pela Universidade Positivo em 2026 e trabalho como desenvolvedor na Metropolys, em uma plataforma que reúne os dados de uma cidade em tempo real. A maior parte do que escrevo é Go: serviços de ingestão de leituras de placa e reconhecimentos faciais vindos de plataformas de câmeras, com alertas de listas de interesse para os dois; um serviço de controle de câmeras PTZ; feeds de transporte público, trânsito e clima; e telemetria de sensores e iluminação pública sobre MQTT. Também construí o serviço de KPIs que transforma tudo isso em indicadores comparáveis entre cidades, e os simuladores que permitem testar o pipeline inteiro sem uma única câmera física. Desde novembro escrevo o novo serviço de vídeo da plataforma: um worker em Rust + FFmpeg que roda perto das câmeras e as publica em HLS de baixa latência, e os controllers e a distribuição em Go por trás dele.",
+      "Quando algo precisa de front-end, eu construo também — um overlay em React para controlar câmeras PTZ sobre o vídeo ao vivo, uma parede de câmeras com blocos arrastáveis, player nativo e mapa para o painel de operações, e as telas do produto em que um operador pesquisa uma placa, segue um veículo pela cidade e gerencia as listas que disparam alertas.",
       "Fora do trabalho construo sistemas completos sozinho, e foi aí que mais aprendi: para que serve uma estratégia de migrações, por que um app offline-first é sobretudo um problema de resolução de conflitos, e com que rapidez uma trilha de auditoria perde o valor se nada a torna à prova de adulteração.",
       "Minha tendência é buscar o simples e direto. Prefiro escrever um handler HTTP enxuto a adotar um framework, e entender um problema a acrescentar uma dependência. Uso IA a sério como ferramenta — pesquisa, protótipo e revisão — sem abrir mão de entender o que construí.",
     ],
     skillsTitle: "Com o que eu trabalho",
     skills: [
-      { name: "Linguagens", items: ["Go", "TypeScript", "JavaScript", "C", "C++", "Java", "SQL", "Bash"] },
-      { name: "Backend e tempo real", items: ["REST", "WebSocket", "SSE", "MQTT", "Webhooks", "Chi", "Microsserviços", "Multi-tenancy"] },
-      { name: "Frontend", items: ["React 19", "Next.js", "Vite", "Tailwind", "Recharts", "Radix UI", "Leaflet", "htmx"] },
-      { name: "Dados e armazenamento", items: ["PostgreSQL", "PostGIS", "SQLite", "Redis", "Supabase", "S3 e Object Lock", "Goose", "pgx"] },
-      { name: "Infraestrutura", items: ["Docker", "Kubernetes", "Caddy", "systemd", "GitHub Actions", "Vercel", "Render", "MagaLU Cloud"] },
-      { name: "Operação", items: ["Prometheus", "OpenTelemetry", "Zerolog", "ADRs", "Retry e backoff"] },
+      { name: "Linguagens", items: ["Go", "Rust", "TypeScript", "JavaScript", "C", "C++", "Java", "SQL", "Bash"] },
+      { name: "Backend e tempo real", items: ["REST", "gRPC / Connect", "Protobuf", "WebSocket", "SSE", "MQTT", "NATS", "Webhooks", "Microsserviços", "Multi-tenancy"] },
+      { name: "Frontend", items: ["React 19", "Next.js", "Vite", "Tailwind", "hls.js", "Recharts", "Radix UI", "Leaflet", "htmx"] },
+      { name: "Dados e armazenamento", items: ["PostgreSQL", "PostGIS", "SQLite", "Redis", "NATS KeyValue", "Supabase", "S3 e Object Lock", "Goose", "pgx"] },
+      { name: "Infraestrutura", items: ["Docker", "Kubernetes", "Cloudflare", "Traefik", "Caddy", "systemd", "Serviços Windows", "GitHub Actions", "Vercel", "MagaLU Cloud"] },
+      { name: "Operação", items: ["Prometheus", "OpenTelemetry", "Zerolog", "ADRs", "Testes de falha e soak", "Releases assinados", "Retry e backoff"] },
+      { name: "Vídeo", items: ["FFmpeg", "LL-HLS / CMAF", "RTSP", "RTMP", "H.264 / H.265", "Quick Sync / NVENC / AMF / VA-API"] },
       { name: "Hardware e visão", items: ["ESP32", "Raspberry Pi", "Sensores ADC", "LPR / ANPR", "Reconhecimento facial", "Controle PTZ"] },
     ],
     educationTitle: "Formação",

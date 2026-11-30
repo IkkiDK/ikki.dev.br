@@ -21,11 +21,32 @@ export type WorkEntry = {
 
 export const work: WorkEntry[] = [
   {
+    slug: "video-gateway",
+    from: "2026",
+    to: null,
+    solo: true,
+    stack: ["Rust", "FFmpeg", "Go", "LL-HLS / CMAF", "Protobuf / Connect", "NATS", "Kubernetes", "Windows and systemd services"],
+    links: [],
+    title: { en: "Video Gateway 3.0", pt: "Vídeo Gateway 3.0" },
+    tagline: {
+      en: "Every camera, in any browser, from wherever it sits",
+      pt: "Qualquer câmera, em qualquer navegador, de onde ela estiver",
+    },
+    summary: {
+      en: "The smart-city platform's new video service. A Rust + FFmpeg worker that runs next to the cameras and publishes them as low-latency HLS, and a Go cloud side whose controllers hand over the lead without dropping a stream. Measured against the Go gateway it replaces before a line of it was written.",
+      pt: "O novo serviço de vídeo da plataforma de cidade inteligente. Um worker em Rust + FFmpeg que roda perto das câmeras e as publica em HLS de baixa latência, e uma nuvem em Go cujos controllers trocam a liderança sem derrubar um stream. Medido contra o gateway em Go que substitui antes de uma linha dele ser escrita.",
+    },
+    role: {
+      en: "Sole author, at Metropolys; being rolled out",
+      pt: "Autor único, na Metropolys; em implantação",
+    },
+  },
+  {
     slug: "xanadu-fleet",
     from: "2024",
     to: null,
     solo: true,
-    stack: ["Go", "PostgreSQL", "htmx", "PWA", "S3 Object Lock (WORM)", "Ed25519", "Goose", "GitHub Actions", "MagaLU Cloud"],
+    stack: ["Go", "PostgreSQL", "htmx", "PWA", "Passkeys", "S3 Object Lock (WORM)", "Ed25519", "Goose", "GitHub Actions", "MagaLU Cloud"],
     links: [],
     title: { en: "Xanadu Fleet", pt: "Xanadu Fleet" },
     tagline: {
@@ -51,13 +72,31 @@ export const work: WorkEntry[] = [
       pt: "As câmeras e sensores de uma cidade, em um lugar só, em tempo real",
     },
     summary: {
-      en: "My day job at Metropolys. Go services that ingest plate reads, face matches, transit feeds, traffic and weather telemetry, and the parts of the web product where operators search a plate, follow a vehicle across the city and receive watchlist alerts.",
-      pt: "Meu trabalho na Metropolys. Serviços em Go que recebem leituras de placa, reconhecimentos faciais, feeds de transporte, trânsito e telemetria meteorológica, e as partes do produto web em que operadores pesquisam uma placa, seguem um veículo pela cidade e recebem alertas de listas de interesse.",
+      en: "My day job at Metropolys. Go services that ingest plate reads, face matches, transit feeds, traffic and weather telemetry, and the parts of the web product where operators search a plate, follow a vehicle across the city, receive watchlist alerts and watch their cameras on a mosaic wall.",
+      pt: "Meu trabalho na Metropolys. Serviços em Go que recebem leituras de placa, reconhecimentos faciais, feeds de transporte, trânsito e telemetria meteorológica, e as partes do produto web em que operadores pesquisam uma placa, seguem um veículo pela cidade, recebem alertas de listas de interesse e assistem às câmeras em uma parede de mosaico.",
     },
     role: {
       en: "Primary author of several services and of the plate and face alerting screens; contributor across the platform",
       pt: "Autor principal de vários serviços e das telas de alertas de placa e face; contribuidor na plataforma",
     },
+  },
+  {
+    slug: "ponto",
+    from: "2026",
+    to: "2026",
+    solo: true,
+    stack: ["Go", "SQLite", "React", "Caddy", "systemd", "GitHub Actions"],
+    links: [],
+    title: { en: "Ponto", pt: "Ponto" },
+    tagline: {
+      en: "Time records a labour inspector can check",
+      pt: "Registro de ponto que a fiscalização pode conferir",
+    },
+    summary: {
+      en: "The program that turns a certified clock's punches into journeys, overtime and a bank of hours for a grain warehouse, under Brazil's Portaria 671. Corrections are added, never edited; every output — timesheet, inspector's file, payroll figures — reads from a closed month. The company paused the rollout before go-live.",
+      pt: "O programa que transforma as marcações de um relógio certificado em jornadas, horas extras e banco de horas para um armazém de grãos, sob a Portaria 671. Correções são acrescentadas, nunca editadas; toda saída — espelho, arquivo da fiscalização, valores da folha — lê de um mês fechado. A empresa pausou a implantação antes de entrar no ar.",
+    },
+    role: { en: "Sole author, 145 commits, 12 ADRs", pt: "Autor único, 145 commits, 12 ADRs" },
   },
   {
     slug: "manutencao-lavoura",

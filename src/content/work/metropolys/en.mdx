@@ -15,9 +15,10 @@ I am the primary author of several services and a contributor across the platfor
 - The **PTZ camera control service** and the React 19 overlay operators drive it from.
 - The **KPI aggregation service**, which turns traffic, weather and infrastructure data into standardised, multi-tenant indicators, plus rainfall indicators from weather-station telemetry.
 - A set of **urban telemetry simulators** in Go.
-- In the product itself: the **camera mosaic**, and the screens where an operator searches a plate, follows a vehicle across the city and manages the lists that raise alerts.
+- In the product itself: the **camera mosaic wall** and native player, and the screens where an operator searches a plate, follows a vehicle across the city and manages the lists that raise alerts.
+- **[Video Gateway 3.0](/en/work/video-gateway)**, the platform’s new video service, in Rust and Go — it has its own case study.
 
-I also contributed to the integration services for real-time public transit, IoT sensor and public-lighting telemetry over MQTT, and the video gateway’s camera sources.
+On the current video gateway I built the multi-tenant stream API, and I contributed to the integration services for real-time public transit and IoT sensor and public-lighting telemetry over MQTT.
 
 ## Deduplication is what makes the data usable
 
@@ -41,7 +42,7 @@ The camera platform also exposes no GPS. The per-camera coordinate table, survey
 
 ## The operator’s screen
 
-On the product side, the plate work became a set of screens: search a plate and see every passage; a **trace map** with a passage viewer; a proximity view anchored on a chosen passage, for “what else was near this car”; monitored plates organised in groups **by alert priority**, as cards or as a table. The same shape was then applied to faces: an alerts tab, an enrolment flow, and categories that carry a priority on the **same scale as plates**, so an operator ranks people and vehicles with one vocabulary. A test pins the product’s timezone, because a time-based screen that silently reads the wrong zone is wrong in a way that looks right.
+On the product side, the plate work became a set of screens: search a plate and see every passage; a **trace map** with a passage viewer; a proximity view anchored on a chosen passage, for “what else was near this car”; monitored plates organised in groups **by alert priority**, as cards or as a table. The same shape was then applied to faces: an alerts tab, an enrolment flow, and categories that carry a priority on the **same scale as plates**, so an operator ranks people and vehicles with one vocabulary. When a second face platform arrived, its monitored faces got the same screens, plus notes, an alert switch and an expiry date on each card, and plate passages gained previous/next navigation. A test pins the product’s timezone, because a time-based screen that silently reads the wrong zone is wrong in a way that looks right.
 
 ## Faces, scoped
 
@@ -75,3 +76,5 @@ Every city measures itself slightly differently, and a platform serving several 
 ## The mosaic
 
 Operators watch many cameras at once, and no two of them want the same layout. The mosaic is a React component with draggable and resizable tiles, saved presets, search, and a Leaflet map — so an operator can arrange their own wall and get it back tomorrow. It is deployed per city on Kubernetes.
+
+In 2026 it became a camera wall: layouts typed in beyond 4×4, cameras picked several at a time by click or by dragging an area, and a player that plays every camera source natively in the browser. The player is held to what a 600-camera city can afford, and it and its libraries load only on the pages that use them.

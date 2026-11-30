@@ -1,0 +1,79 @@
+## O problema
+
+A plataforma mostra aos operadores o vídeo ao vivo de câmeras de todo tipo: câmeras RTSP comuns, gravadores, plataformas de gerenciamento de câmeras com API própria, feeds HLS, câmeras que enviam por RTMP. O gateway existente, escrito em Go, transformava tudo isso em algo que o navegador toca, e rodava só dentro do nosso cluster.
+
+Três coisas estavam erradas nisso. Um deploy ou uma queda recomeçava do zero a numeração dos segmentos e o tempo de mídia, e todo player aberto travava. Uma câmera que caía levava de 30 a 60 segundos para ser notada, enquanto quem assistia recebia erros. E muitas câmeras ficam em redes de clientes que o cluster nem alcança.
+
+A versão 3.0 divide o trabalho em dois: um **worker** que roda perto das câmeras, na máquina de um cliente ou no nosso cluster, e uma **nuvem** que controla os workers e distribui o vídeo deles.
+
+> As cidades clientes e os fornecedores de equipamento são deliberadamente não identificados aqui.
+
+## Medir antes de reescrever
+
+Reescrever em outra linguagem é fácil de querer e difícil de justificar. Então, antes de escrever o serviço, construí um protótipo em Rust e o medi lado a lado com o gateway em Go, nas mesmas câmeras reais e na mesma máquina:
+
+| | Protótipo em Rust | Gateway em Go |
+| --- | --- | --- |
+| As mesmas 46 câmeras H.264, remuxadas juntas | 41 % de um núcleo, 288 MiB | 79 %, 1.273 MiB |
+| Cada viewer a mais | 0,12–0,20 % de um núcleo | 1,07–1,20 % |
+| Primeiro vídeo, mediana | 0,5 s remuxando | 3–10 s |
+| Players que continuam depois de um reinício | 8 de 9 | 2 de 9, recarregados pela página |
+| Câmera morta notada | em até 10 s | 32–57 s |
+
+O relatório manteve também as colunas em que o Go ganhou. A latência dele no soak de uma hora foi menor (p50 de 0,9–1,6 s com parts de 0,2 s, contra 1,6–1,9 s com parts de 0,5 s), e medido câmera a câmera ele parece mais caro do que é: as 74 câmeras juntas custaram 0,55 da soma de cada uma sozinha. Uma comparação que só lista as próprias vitórias não é uma medição.
+
+## O formato
+
+| Peça | Linguagem | O que faz |
+| --- | --- | --- |
+| Worker | Rust + FFmpeg | Abre as câmeras que lhe pedem, empacota o H.264 delas em parts CMAF e as publica; transcodifica o que o navegador não toca |
+| Controller | Go | Os workers se conectam e se cadastram nele; os serviços da plataforma abrem câmeras por ele; ele coloca cada stream em um worker do site da câmera |
+| Distribuição | Go | Recebe as parts, escreve a playlist LL-HLS de cada stream e a entrega aos players |
+
+O contrato entre eles é Protobuf, no pacote compartilhado da organização, nunca neste repositório; o worker compila a partir da mesma revisão fixada que o código Go. O worker abre ele mesmo todas as conexões, então uma máquina atrás de NAT ou de um proxy HTTP só precisa de uma saída.
+
+## Copiar quando dá, transcodificar só quando precisa
+
+Todo navegador toca H.264 sem B-frames e com keyframes não mais distantes do que um segmento pode durar. O worker copia isso intacto. Todo o resto — H.265, B-frames, keyframes distantes demais — é transcodificado em um processo filho, com os encoders de hardware da máquina primeiro (Quick Sync, NVENC, AMF, Media Foundation, VA-API). Uma câmera cujos keyframes só *às vezes* ficam distantes demais é copiada até um segmento ficar longo demais, e só então transcodificada, a partir do último keyframe, na mesma sessão da câmera.
+
+A licença moldou isso tanto quanto os codecs. Instalar o worker na máquina de um cliente é distribuição, então o FFmpeg é linkado dinamicamente, compilado de fontes fixadas e sem nenhum encoder GPL ou não livre. Numa máquina sem encoder de hardware, o worker roda como programa à parte o FFmpeg que o dono da máquina instalou, e nunca o linka. O `cargo deny` garante as licenças das crates no CI, e o worker recusa na inicialização um FFmpeg configurado com uma flag proibida.
+
+## A primeira imagem
+
+Um player começa em um segmento completo, então a primeira imagem espera o *segundo* keyframe da câmera — até um intervalo inteiro de keyframe sem nada. A maioria das câmeras começa cada sessão RTSP com um keyframe, que toda sessão daquela câmera então recebe. Assim, quando a primeira part sai, o worker abre uma segunda sessão até o `PLAY` e a encerra na hora. O primeiro segmento termina por volta de 0,6 s, em vez de até 2,5 s depois. Só a primeira conexão de um stream faz isso, então uma câmera que derruba uma sessão quando outra abre perde no máximo uma.
+
+## Um worker que enche
+
+Um worker aceita streams pelo que pode usar: a cota de CPU e o limite de memória do container, ou as CPUs da máquina e a memória menos 1 GiB. Ele aceita um stream enquanto a CPU fica abaixo de 0,70 disso e a memória abaixo de 0,75, recusa o seguinte com `NO_CAPACITY` e informa a folga em cada heartbeat, para que o controller coloque novos streams onde há espaço.
+
+Quando outro programa toma a CPU da máquina, ele corta streams — e só então: enquanto CPU ou memória estão em 0,90 do orçamento *e* um stream publicou todas as parts com mais de 1 s de atraso por 10 s. Corta primeiro o stream transcodificado mais novo, no máximo um a cada 10 s. Limitado a 2 CPUs e 2 GiB, um worker rodou 41 streams, 14 deles transcodificados na CPU, e recusou a 46ª câmera com 0,71 da CPU.
+
+## Controllers que vêm e vão
+
+Dois controllers rodam no cluster; um lidera, por uma concessão em um bucket KeyValue do NATS que ele renova a cada 2 s. Um líder que não conseguiu renovar por 10 s para de decidir qualquer coisa, e outro assume 2 s depois. Cada registro só é gravado sobre a revisão que o controller leu por último, então uma escrita atrasada de um líder que perdeu a liderança não consegue pôr um registro velho sobre o do novo líder. O bucket não guarda endereço nem credencial de câmera, só uma impressão digital com chave do que cada worker recebeu.
+
+Os workers mantêm seus streams por um período de carência sem controller, então o vídeo nunca depende de quem lidera. Medido com dois controllers, três workers e vinte câmeras:
+
+| | Novo líder depois de | Workers conectados depois de | Maior tempo sem uma part | Streams que continuaram |
+| --- | --- | --- | --- | --- |
+| Líder morto | 12,3–12,9 s | 17,8–20,3 s | 521 ms | 20 de 20 |
+| Líder mandado parar | 1,6 s | 4,4–5,0 s | 516 ms | 20 de 20 |
+| Um servidor NATS fora por 20 s | sem mudança | sessões mantidas | 520 ms | 20 de 20 |
+
+Uma execução de 75 minutos com uma falha a cada três — líderes mortos, servidores NATS mortos, o worker de todos os streams morto, a distribuição reiniciada — não perdeu nenhum stream, e entre as falhas nenhuma requisição de playlist falhou.
+
+## Através de um proxy que segura o corpo
+
+Os workers chegam à nuvem por um proxy de CDN que esconde o endereço do cluster. Esse proxy segura o corpo de uma requisição até ela terminar ou chegar a cerca de 1 MiB, e corta uma resposta que fica em silêncio por 125 s. Um stream bidirecional de longa duração nunca chega através dele.
+
+Então a sessão do worker virou duas chamadas: `Open`, cuja resposta transmite as mensagens do controller enquanto a sessão durar — o controller confirma cada heartbeat por ela, então ela nunca fica em silêncio por muito tempo — e `Report`, chamadas simples e numeradas, em que um lote reenviado depois de uma resposta perdida é ignorado. O vídeo segue o mesmo caminho: uma requisição `Publish` por lote de parts, no máximo 64 parts e 8 MiB, que termina em segundos em vez de mandar a vida inteira de um stream em um corpo só.
+
+## Instalar e atualizar no cliente
+
+Um comando, colado em um PowerShell de administrador ou em um shell de root, instala o worker como serviço do Windows (em uma conta virtual própria) ou como unidade do systemd (com um usuário próprio). Ele troca um token de instalação de uso único pela credencial do worker e confere cada arquivo baixado por SHA-256 contra um manifesto.
+
+As atualizações são assinadas com Ed25519 e rodam em teste: o serviço mantém uma versão nova depois que ela se conectou e rodou por um minuto, e volta para a anterior se ela não se conectou em 5 minutos ou saiu três vezes. Um worker só é atualizado quando não roda nenhum stream, ou dentro de uma janela tranquila. Os downloads são limitados a 1 MiB/s, porque em velocidade máxima uma atualização tomou o Wi-Fi de um notebook e as câmeras dele ficaram 10 s sem enviar nada.
+
+## Onde está agora
+
+Cerca de 240 commits em novembro de 2026. Os três papéis da nuvem estão implantados no cluster e a implantação na plataforma está em andamento. Sondar câmeras, monitorar a saúde delas, câmeras por push, atualização de workers e controle PTZ ainda não estão no controller de produção; a bancada de testes já faz todos, menos o PTZ.

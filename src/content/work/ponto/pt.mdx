@@ -1,0 +1,48 @@
+## O problema
+
+Um armazém de grãos controlava a jornada em folhas de papel. A lei (a Portaria 671 do Ministério do Trabalho) diz como o ponto pode ser registrado eletronicamente, e toda opção que ela permite vem em duas partes: um relógio certificado que registra as marcações, e um *Programa de Tratamento de Registro de Ponto* — um PTRP — que transforma essas marcações em jornadas, horas extras, banco de horas e nos arquivos que a fiscalização do trabalho pode pedir.
+
+Algumas escolhas vieram antes do código. Leitor de digital estava fora: o trabalho no armazém gasta as digitais. O REP-A também, porque nenhum acordo coletivo o autoriza, e a empresa escolheu comprar um relógio de parede certificado (REP-C). E o dono queria o programa feito em casa, não alugado como serviço. Este projeto é o PTRP.
+
+## O dado do relógio é evidência
+
+O relógio guarda cada marcação em uma memória lacrada e a exporta como um arquivo AFD: texto de largura fixa em Latin-1, em que cada registro leva o número sequencial do relógio. O programa guarda esses registros exatamente como chegaram e nunca altera nenhum.
+
+Mesmo assim as pessoas esquecem de bater o ponto, batem duas vezes ou trabalham um dia de safra em outro horário. Toda correção é, portanto, uma **nova linha** — incluir uma marcação esquecida, desconsiderar uma errada, classificar um dia, mudar o horário de um dia — com o motivo e quem aprovou. O RH lança as correções e o gerente do armazém as aprova, então ninguém corrige sozinho. Esse formato não foi inventado: é o layout do AEJ, o arquivo da fiscalização, então o modelo de dados o copia, e o AEJ é gerado direto do que está gravado.
+
+## Números que seguem a lei, não os hábitos do papel
+
+O cálculo é onde a lei fica específica. Uma hora noturna, entre 22h e 5h, vale 52 minutos e 30 segundos, então os minutos noturnos são convertidos com aritmética inteira que arredonda sempre do mesmo jeito. Variações de até 5 minutos por marcação e 10 minutos por dia são desconsideradas. Uma jornada vai da primeira entrada à última saída, mesmo passando da meia-noite.
+
+O programa também mostra o que o papel nunca mostrou: horas extras que as folhas absorviam em silêncio, e dias com marcação faltando que ninguém percebia. Isso é resultado correto, não bug, e o guia do desenvolvedor diz isso antes que alguém abra um chamado.
+
+## Regras indefinidas não travam o código
+
+A investigação levantou 85 perguntas em aberto para o RH, o gerente, a diretoria e o dono. Esperar por todas seria nunca começar. Então a regra foi: nenhum código antes de um plano aprovado, e **toda regra de negócio ainda indefinida vira configuração, ou uma função com nome cujo teste cita a pergunta em aberto que ela representa**. Quando a diretoria decidiu que o trabalho noturno e de domingo "por enquanto não é pago", isso virou uma saída da folha, não uma bifurcação no cálculo.
+
+Doze ADRs registram as decisões, e as especificações — os layouts do AFD e do AEJ, as regras de cálculo com vetores de teste, o espelho, a exportação para a folha, a retenção pela LGPD — foram escritas antes dos pacotes que as implementam.
+
+## O que sai
+
+| Saída | Para quem |
+| --- | --- |
+| Espelho de ponto | Cada funcionário, todo mês: a folha impressa que ele assina |
+| AEJ | A fiscalização: o arquivo legal, com a assinatura `.p7s` separada do RH, que o programa confere antes de guardar |
+| Resumo e CSV | O RH: os valores da folha, por rubrica, para o sistema de folha (Domínio) |
+| Relatórios de fim de período e de rescisão | O RH: o banco de horas no fim de cada acordo semestral e numa rescisão |
+
+Os meses são fechados e reabertos por vínculo, e toda saída lê de um mês fechado.
+
+## As telas, refeitas
+
+As primeiras telas eram renderizadas no servidor com htmx, como no sistema de frota. Depois das etapas de cálculo e de saídas, um ADR levou as telas para um app React sobre uma API JSON no formato das telas: um endpoint por tela, devolvendo o que aquela tela mostra. O binário Go continua servindo tudo, e um build sem as telas compila e avisa.
+
+## Uma trava que não segurou
+
+O programa ia rodar no mesmo servidor pequeno do sistema de frota e do diário da lavoura: um binário estático sob systemd atrás do Caddy, com backup noturno criptografado em object storage com Object Lock.
+
+Antes de confiar nessa trava, testei-a em um bucket descartável. Uma versão travada em modo compliance sumiu 18 horas antes do fim da retenção, enquanto o único delete já enviado a ela tinha sido recusado. O plano mudou junto: a proposta que agora aguarda o dono manda os backups para outro provedor e põe o banco em um volume criptografado sem o qual o serviço se recusa a subir, para que os dados nunca caiam no disco sem criptografia.
+
+## Onde está agora
+
+145 commits em três semanas, do plano ao kit de deploy, ensaiado em containers locais. Em 20 de outubro de 2026 a empresa suspendeu a implantação e manteve o controle manual por enquanto; nada tinha sido comprado, então nada custa enquanto espera. O README diz exatamente o que conferir de novo para retomar — a lei e os layouts do ministério primeiro.

@@ -15,9 +15,10 @@ Sou autor principal de vários serviços e contribuidor na plataforma como um to
 - O **serviço de controle de câmeras PTZ** e o overlay em React 19 de onde os operadores o comandam.
 - O **serviço de agregação de KPIs**, que transforma dados de trânsito, clima e infraestrutura em indicadores padronizados e multi-tenant, mais indicadores de chuva a partir da telemetria de estações meteorológicas.
 - Um conjunto de **simuladores de telemetria urbana** em Go.
-- No produto em si: o **mosaico de câmeras** e as telas em que um operador pesquisa uma placa, segue um veículo pela cidade e gerencia as listas que disparam alertas.
+- No produto em si: a **parede de câmeras em mosaico** e o player nativo, e as telas em que um operador pesquisa uma placa, segue um veículo pela cidade e gerencia as listas que disparam alertas.
+- O **[Vídeo Gateway 3.0](/pt/work/video-gateway)**, o novo serviço de vídeo da plataforma, em Rust e Go — ele tem o próprio estudo de caso.
 
-Também contribuí para os serviços de integração de transporte público em tempo real, telemetria de sensores IoT e iluminação pública sobre MQTT, e as fontes de câmera do gateway de vídeo.
+No gateway de vídeo atual construí a API multi-tenant de streams, e contribuí para os serviços de integração de transporte público em tempo real e de telemetria de sensores IoT e iluminação pública sobre MQTT.
 
 ## A deduplicação é o que torna os dados utilizáveis
 
@@ -41,7 +42,7 @@ A plataforma de câmeras também não expõe GPS. A tabela de coordenadas por c�
 
 ## A tela do operador
 
-Do lado do produto, o trabalho com placas virou um conjunto de telas: pesquisar uma placa e ver todas as passagens; um **mapa de rastro** com visualizador de passagens; uma visão de proximidade ancorada em uma passagem escolhida, para “o que mais estava perto deste carro”; placas monitoradas organizadas em grupos **por prioridade de alerta**, em cartões ou em tabela. O mesmo formato foi então aplicado a faces: uma aba de alertas, um fluxo de cadastro e categorias que carregam uma prioridade na **mesma escala das placas**, para que o operador classifique pessoas e veículos com um vocabulário só. Um teste fixa o fuso horário do produto, porque uma tela baseada em tempo que lê o fuso errado em silêncio está errada de um jeito que parece certo.
+Do lado do produto, o trabalho com placas virou um conjunto de telas: pesquisar uma placa e ver todas as passagens; um **mapa de rastro** com visualizador de passagens; uma visão de proximidade ancorada em uma passagem escolhida, para “o que mais estava perto deste carro”; placas monitoradas organizadas em grupos **por prioridade de alerta**, em cartões ou em tabela. O mesmo formato foi então aplicado a faces: uma aba de alertas, um fluxo de cadastro e categorias que carregam uma prioridade na **mesma escala das placas**, para que o operador classifique pessoas e veículos com um vocabulário só. Quando chegou uma segunda plataforma facial, as faces monitoradas dela ganharam as mesmas telas, mais notas, uma chave de alerta e uma data de validade em cada cartão, e as passagens de placa ganharam navegação entre anterior e próxima. Um teste fixa o fuso horário do produto, porque uma tela baseada em tempo que lê o fuso errado em silêncio está errada de um jeito que parece certo.
 
 ## Faces, com escopo
 
@@ -75,3 +76,5 @@ Cada cidade se mede de um jeito um pouco diferente, e uma plataforma que atende 
 ## O mosaico
 
 Operadores acompanham muitas câmeras ao mesmo tempo, e não há dois que queiram o mesmo arranjo. O mosaico é um componente React com blocos arrastáveis e redimensionáveis, presets salvos, busca e um mapa Leaflet — para que cada operador monte a própria parede e a encontre igual no dia seguinte. É implantado por cidade no Kubernetes.
+
+Em 2026 ele virou uma parede de câmeras: layouts digitados além de 4×4, câmeras escolhidas várias de uma vez, por clique ou arrastando uma área, e um player que toca nativamente no navegador todas as fontes de câmera. O player se limita ao que uma cidade de 600 câmeras comporta, e ele e suas bibliotecas só carregam nas páginas que os usam.
